@@ -1,9 +1,21 @@
 import urllib.parse
 import awswrangler as wr
 import pandas as pd
+import boto3
+import logging
+import sys
+
+ssm = boto3.client("ssm")
+
+def get_processed_bucket():
+    response = ssm.get_parameter(
+        Name="/datalake/processed_bucket"
+    )
+    return response["Parameter"]["Value"]
 
 
 def etl_function(event, context):
+    processed_bucket = "datalake-processed-502718538614-mm-1203148"
     processed_zone_prefix = "processed-zone"
 
     record = event["Records"][0]
@@ -16,7 +28,8 @@ def etl_function(event, context):
     df = wr.s3.read_json(path=full_src_path, lines=True)
 
     filename = key.split('/')[-1][-36:]
-    dest_prefix = f"s3://{bucket}/{processed_zone_prefix}/{event_prefix}"
+    dest_prefix = f"s3://{processed_bucket}/{processed_zone_prefix}/{event_prefix}"
+    
 
     df['transaction_date'] = pd.to_datetime(df['transaction_ts'], unit='s')
     df['year'] = df['transaction_date'].dt.year
